@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101923">
+<title>تحدي الذاكرة 3D</title>
+<style>
+:root{--panel:#102236eF;--blue:#2687c5;--green:#19a47b;--gold:#e49a36;--white:#f5f8fc}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#101923;font-family:Tahoma,Arial,sans-serif;touch-action:none}
+canvas{display:block}
+button{border:0;border-radius:13px;padding:11px 14px;background:var(--blue);color:white;font-weight:700;font-family:inherit;font-size:13px;touch-action:none;cursor:pointer}
+button:active{transform:scale(.96);filter:brightness(1.12)}
+button:disabled{opacity:.4}
+#ui{position:fixed;inset:0;z-index:5;pointer-events:none;color:white}
+#topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px;background:linear-gradient(#0b1b2beF,#0b1b2b9c);pointer-events:auto;flex-wrap:wrap}
+#topbar{display:none!important}
+.pill{padding:8px 10px;border-radius:10px;background:#254d6d;font-size:11px;font-weight:bold;white-space:nowrap}
+#roleBadge{background:#247b68}
+#phaseBtn{background:var(--green);min-width:105px}
+#hint{position:absolute;top:75px;left:50%;transform:translateX(-50%);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#102236eF;padding:10px 14px;border-radius:12px;font-size:12px;text-align:center;box-shadow:0 5px 18px #0004}
+#crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border:2px solid white;border-radius:50%;box-shadow:0 0 5px #000;display:none}
+#joystick{position:absolute;bottom:22px;left:20px;width:116px;height:116px;border-radius:50%;background:#ffffff24;border:2px solid #ffffff75;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+#stick{width:45px;height:45px;border-radius:50%;background:#3298e8;border:3px solid white;box-shadow:0 3px 10px #0005}
+#rightControls{position:absolute;bottom:19px;right:16px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:auto}
+.round{width:62px;height:62px;border-radius:50%;padding:4px;background:#526d91;border:2px solid #ffffffa8;font-size:11px}
+#grabBtn{width:76px;height:76px;border-radius:50%;background:var(--green);font-size:15px;border:3px solid #ffffffc9}
+#grabBtn.holding{background:#d88b28}
+#rotateBtn{background:#526d91}
+#cameraBtn{background:#526d91}
+#carryHelp{display:none;background:#102236eF;padding:7px 9px;border-radius:9px;font-size:10px;text-align:center;max-width:125px;line-height:1.6}
+#flyControls{display:none;gap:6px}
+#flyControls button{background:#7654c8}
+#modal{position:fixed;inset:0;background:#07111df2;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.card{background:#f4f7fa;color:#182738;border-radius:20px;padding:22px;width:100%;max-width:410px;text-align:center;box-shadow:0 20px 60px #0007}
+.card h1,.card h2{color:#17699e;margin-bottom:10px}
+.card p{font-size:13px;line-height:1.9;margin-bottom:14px}
+.card button{width:100%;margin-top:8px;padding:13px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:13px;font-weight:bold}
+.field input,.field select{width:95px;padding:8px;border:1px solid #bbc6d0;border-radius:9px;background:white;font:inherit}
+#networkPanel{display:none}
+.small{font-size:11px;color:#5d6b78;line-height:1.7}
+#toast{position:fixed;left:50%;bottom:155px;transform:translateX(-50%);background:#102236ed;color:white;padding:9px 13px;border-radius:10px;font-size:12px;z-index:15;display:none;pointer-events:none}
+#progressWrap{position:absolute;top:124px;left:50%;transform:translateX(-50%);width:min(230px,65vw);height:5px;border-radius:9px;background:#ffffff3a;overflow:hidden;display:none}
+#progress{height:100%;width:100%;background:#4fc49b;transform-origin:right}
+@media(max-height:620px){#joystick{width:94px;height:94px;bottom:12px}#stick{width:38px;height:38px}#rightControls{bottom:10px;gap:5px}.round{width:53px;height:53px}#grabBtn{width:65px;height:65px}#hint{top:65px}}
+
+#mainPanel{max-height:92vh;overflow:auto}
+.menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+.menuGrid button{margin:0;min-height:48px}
+.menuGrid .wide{grid-column:1/-1}
+.locked{background:#8a929b!important;color:#e5e8eb!important;filter:grayscale(1)}
+#setupPanel,#settingsPanel,#aboutPanel{display:none;max-height:92vh;overflow:auto}
+#mapSelect,#characterSelect{width:100%;padding:10px;border:1px solid #bac6d2;border-radius:10px;background:white;font:inherit}
+.settingNote{background:#e7eef5;padding:10px;border-radius:10px;font-size:11px;line-height:1.8;margin:10px 0}
+@media(max-width:390px){.menuGrid{grid-template-columns:1fr}.menuGrid .wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<div id="ui">
+ <div id="topbar"><button id="phaseBtn">إنهاء التغيير</button></div>
+ <div id="hint">حرّك شخصيتك واستكشف الغرفة</div>
+ <div id="progressWrap"><div id="progress"></div></div>
+ <div id="crosshair"></div>
+ <div id="joystick"><div id="stick"></div></div>
+ <div id="rightControls">
+  <button class="round" id="cameraBtn">منظور<br>ثالث</button>
+  <button id="grabBtn">مسك</button>
+  <div id="carryHelp">اسحب داخل زر المسك للأعلى أو الأسفل لتبعيد الغرض أو تقريبه</div>
+  <button class="round" id="rotateBtn">تدوير ↻</button>
+  <button class="round" id="ghostBtn">شبح</button>
+  <div id="flyControls"><button id="upBtn">طيران ↑</button><button id="downBtn">هبوط ↓</button></div>
+ </div>
+</div>
+<div id="toast"></div>
+
+<div id="modal">
+ <div class="card" id="mainPanel">
+  <h1>تحدي الذاكرة 3D</h1>
+  <p>غرفتان متطابقتان، وذاكرة تحت الضغط. غيّر ترتيب الأغراض ثم حاول إعادتها كما كانت.</p>
+  <div class="menuGrid">
+   <button id="soloMenuBtn" class="wide">اللعب بمفردك</button>
+   <button id="multiplayerBtn" style="background:#526d91">اللعب مع الأصدقاء</button>
+   <button id="onlineLockedBtn" class="locked" disabled>اللعب أونلاين 🔒<br><small>متاح في النسخة الرسمية</small></button>
+   <button id="settingsMenuBtn" style="background:#687b91">الإعدادات</button>
+   <button id="aboutMenuBtn" style="background:#687b91">من صنع اللعبة</button>
+  </div>
+  <p class="small" style="margin-top:14px">اللعب بمفردك متاح حالياً للاختبار فقط.</p>
+ </div>
+ <div class="card" id="setupPanel">
+  <h2>إعداد التجربة</h2>
+  <p>اختر الماب والشخصية واضبط أوقات المراحل قبل البدء.</p>
+  <div class="field"><span>الماب</span><select id="mapSelect"></select></div>
+  <div class="field"><span>الشخصية</span><select id="characterSelect"></select></div>
+  <div class="field"><span>وقت التغيير</span><input id="modifyTime" type="number" min="10" max="180" value="45"></div>
+  <div class="field"><span>وقت الحفظ</span><input id="memoryTime" type="number" min="10" max="180" value="60"></div>
+  <div class="field"><span>وقت الإعادة</span><input id="restoreTime" type="number" min="20" max="300" value="120"></div>
+  <button id="startBtn">ابدأ التجربة</button>
+  <button id="setupBackBtn" style="background:#687b91">رجوع</button>
+ </div>
+ <div class="card" id="settingsPanel">
+  <h2>الإعدادات</h2>
+  <div class="field"><span>سرعة الحركة</span><input id="moveSpeedSetting" type="number" min="1" max="8" value="3"></div>
+  <div class="field"><span>حساسية الكاميرا</span><input id="lookSetting" type="number" min="1" max="15" value="6"></div>
+  <div class="field"><span>جودة الظلال</span><select id="shadowSetting"><option value="1">عالية</option><option value="0">إيقاف</option></select></div>
+  <div class="settingNote">تُطبّق الإعدادات فوراً على تجربة اللعب الحالية، ويمكنك تعديلها لاحقاً.</div>
+  <button id="settingsBackBtn" style="background:#687b91">رجوع</button>
+ </div>
+ <div class="card" id="aboutPanel">
+  <h2>من صنع اللعبة</h2>
+  <p>تحدي الذاكرة 3D<br>لعبة تجريبية من تطوير صاحب الفكرة، هدفها اختبار الذاكرة والملاحظة والتعاون.</p>
+  <p class="small">نسخة تطوير — المابات والشخصيات مصنوعة برمجياً داخل اللعبة.</p>
+  <button id="aboutBackBtn" style="background:#687b91">رجوع</button>
+ </div>
+ <div class="card" id="networkPanel">
+  <h2>اللعب الجماعي</h2>
+  <p id="netStatus">أنشئ غرفة أو أدخل رمز غرفة صديقك.</p>
+  <button id="createRoomBtn">إنشاء غرفة</button>
+  <div class="field"><input id="roomCodeInput" maxlength="6" placeholder="رمز الغرفة" style="width:100%;text-align:center;text-transform:uppercase;letter-spacing:4px"><button id="joinRoomBtn" style="width:auto;margin:0">انضمام</button></div>
+  <div id="lobby" style="display:none;background:#e8eef4;border-radius:12px;padding:12px;margin-top:10px">
+   <h3>رمز الغرفة: <span id="roomCodeDisplay"></span></h3>
+   <p id="playerCount"></p>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:right">
+    <div><b>فريق التغيير</b><div id="changeSlots"></div></div>
+    <div><b>فريق الحفظ</b><div id="restoreSlots"></div></div>
+   </div>
+   <button id="hostStartBtn" style="display:none;background:#15956d">ابدأ الجولة</button>
+  </div>
+  <button id="backBtn" style="background:#687b91">رجوع</button>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ---------- إعداد المشهد ---------- */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bbbd0);
+scene.fog=new THREE.Fog(0x9bbbd0,34,85);
+const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe7f4ff,0x65503d,1.15));
+const sun=new THREE.DirectionalLight(0xffe4c2,1.0);
+sun.position.set(-9,16,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-28;sun.shadow.camera.right=28;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;
+scene.add(sun);
+const mat=(color,roughness=.85,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const M={
+ wall:mat(0xd8d0c2),floor:mat(0x98734e),wood:mat(0x70462d),dark:mat(0x39291f),
+ white:mat(0xf0eee8),fabric:mat(0x577b91),fabric2:mat(0xb7a18b),black:mat(0x171b20),
+ metal:mat(0x777d83,.4,.55),green:mat(0x356c3d),glass:mat(0x6b9eaf,.2,.2),
+ gold:mat(0xb28b4d,.4,.35),red:mat(0x9a5142)
+};
+const staticColliders=[];
+function box(parent,w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);if(material===M.wall)staticColliders.push(m);return m}
+function cylinder(parent,r1,r2,h,material,x,y,z){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,16),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function sphere(parent,r,material,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
+const ROOM=7,A=-9,B=9;
+function createRoom(cx){
+ const room=new THREE.Group();room.position.x=cx;scene.add(room);
+ box(room,14,.35,14,M.floor,0,-.2,0);
+ box(room,14.3,.2,.25,M.dark,0,-.25,-7);box(room,14.3,.2,.25,M.dark,0,-.25,7);
+ box(room,.25,.2,14,M.dark,-7,-.25,0);box(room,.25,.2,14,M.dark,7,-.25,0);
+ box(room,14,5.5,.25,M.wall,0,2.55,-7);
+ box(room,.25,5.5,14,M.wall,-7,2.55,0);box(room,.25,5.5,14,M.wall,7,2.55,0);
+ box(room,4,5.5,.25,M.wall,-5,2.55,7);box(room,4,5.5,.25,M.wall,5,2.55,7);
+ for(let x=-5;x<=5;x+=2.5)box(room,.045,3.8,.035,M.gold,x,2.5,-6.84);
+ box(room,13.8,.12,.12,M.dark,0,4.9,-6.8);
+ box(room,2.5,1.8,.12,M.dark,-3,3.4,-6.78);box(room,2.25,1.55,.05,M.glass,-3,3.4,-6.68);
+ box(room,.06,1.55,.08,M.white,-3,3.4,-6.6);box(room,2.25,.06,.08,M.white,-3,3.4,-6.6);
+ // ممرّان جانبيان يضيفان إحساساً بوجود غرف متصلة داخل كل جناح
+ box(room,4.8,3.1,.18,M.wall,-4.5,1.55,4.8);box(room,4.8,3.1,.18,M.wall,4.5,1.55,4.8);
+ box(room,.18,3.1,3.6,M.wall,-6.8,1.55,5.2);box(room,.18,3.1,3.6,M.wall,6.8,1.55,5.2);
+ box(room,2.1,.12,2.2,M.floor,-4.5,.02,5.3);box(room,2.1,.12,2.2,M.floor,4.5,.02,5.3);
+ const lamp=new THREE.PointLight(0xffe5bd,.85,19);lamp.position.set(0,4.5,0);room.add(lamp);
+ cylinder(room,.45,.45,.12,M.gold,0,4.8,0);sphere(room,.22,new THREE.MeshBasicMaterial({color:0xffe7b3}),0,4.62,0);
+}
+createRoom(A);createRoom(B);
+const centerDivider=box(scene,1,5.5,14,mat(0x263746),0,2.55,0);staticColliders.push(centerDivider);box(scene,1.2,.2,14,M.gold,0,5.4,0);
+
+/* ---------- نماذج الأثاث ---------- */
+const movableItems=[],referenceItems=[];
+function createFurniture(center,type,x,z){
+ const g=new THREE.Group();g.position.set(center+x,0,z);g.userData.type=type;g.userData.radius=1;g.userData.height=2;
+ const w=M.wood,d=M.dark,f=M.fabric,f2=M.fabric2,wh=M.white,metal=M.metal;
+ switch(type){
+ case "bed":
+  g.userData.radius=1.75;g.userData.height=1.5;
+  box(g,2.8,.35,3.5,w,0,.25,0);box(g,2.65,.25,3.35,f2,0,.55,0);box(g,2.55,.18,2.5,wh,0,.75,.25);
+  box(g,2.55,.12,1.1,f,0,.86,-.85);box(g,1.05,.22,.65,wh,-.65,1.02,-1.15);box(g,1.05,.22,.65,wh,.65,1.02,-1.15);
+  for(const xx of [-1.25,1.25])for(const zz of [-1.5,1.5])box(g,.18,.35,.18,d,xx,.1,zz);
+  box(g,2.9,.25,.18,w,0,.65,-1.75);break;
+ case "wardrobe":
+  g.userData.radius=1.35;g.userData.height=3.7;
+  box(g,2.2,3.5,1.25,w,0,1.75,0);box(g,2.05,3.3,.08,d,0,1.75,.67);
+  box(g,.98,3.15,.06,w,-.52,1.75,.73);box(g,.98,3.15,.06,w,.52,1.75,.73);
+  box(g,.035,2.9,.08,M.gold,0,1.75,.78);sphere(g,.055,metal,-.12,1.7,.82);sphere(g,.055,metal,.12,1.7,.82);
+  box(g,2.25,.16,1.3,d,0,3.55,0);break;
+ case "desk":
+  g.userData.radius=1.35;g.userData.height=1.6;
+  box(g,2.5,.18,1.25,w,0,1.15,0);
+  for(const xx of [-1.05,1.05]){box(g,.14,1.1,.14,d,xx,.55,-.45);box(g,.14,1.1,.14,d,xx,.55,.45)}
+  box(g,1.1,.55,.8,d,-.55,.8,-.05);box(g,1.05,.05,.06,metal,-.55,.95,.37);
+  box(g,.8,.04,.5,M.black,.55,1.27,-.15);box(g,.08,.55,.08,metal,.55,1,-.15);break;
+ case "sofa":
+  g.userData.radius=1.55;g.userData.height=1.7;
+  box(g,3,.45,1.25,f,0,.55,0);box(g,3,.9,.3,f,0,1.05,-.48);
+  box(g,.35,.85,1.25,f,-1.35,.95,0);box(g,.35,.85,1.25,f,1.35,.95,0);
+  box(g,1.2,.18,1.05,f2,-.72,.85,.05);box(g,1.2,.18,1.05,f2,.72,.85,.05);
+  for(const xx of [-1.2,1.2])for(const zz of [-.4,.4])box(g,.12,.25,.12,d,xx,.12,zz);break;
+ case "table":
+  g.userData.radius=.95;g.userData.height=1.2;
+  cylinder(g,.85,.85,.18,w,0,1.05,0);cylinder(g,.72,.72,.08,d,0,.92,0);cylinder(g,.12,.18,.9,d,0,.48,0);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;box(g,.13,.9,.13,d,Math.cos(a)*.48,.45,Math.sin(a)*.48)}break;
+ case "tv":
+  g.userData.radius=1.2;g.userData.height=1.8;
+  box(g,2.2,1.35,.18,M.black,0,1.55,0);box(g,2.05,1.2,.035,M.glass,0,1.55,.11);
+  box(g,.16,.45,.18,metal,0,.75,0);box(g,1.1,.12,.65,d,0,.48,0);box(g,2.4,.15,.8,w,0,.3,0);break;
+ case "plant":
+  g.userData.radius=.75;g.userData.height=1.7;
+  cylinder(g,.35,.48,.65,f2,0,.33,0);cylinder(g,.4,.4,.08,d,0,.67,0);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const leaf=sphere(g,.3,M.green,Math.cos(a)*.25,1.1+Math.sin(i)*.12,Math.sin(a)*.25);leaf.scale.set(.55,1.6,.45)}
+  cylinder(g,.055,.07,.9,M.green,0,1.1,0);break;
+ case "lamp":
+  g.userData.radius=.55;g.userData.height=2.3;
+  cylinder(g,.35,.4,.15,metal,0,.08,0);cylinder(g,.055,.055,1.65,metal,0,.9,0);
+  cylinder(g,.3,.12,.45,f2,0,1.85,0);sphere(g,.12,new THREE.MeshBasicMaterial({color:0xffe6a7}),0,1.65,0);break;
+ case "rug":
+  g.userData.radius=1.9;g.userData.height=.15;
+  box(g,3.5,.06,2.6,M.red,0,.035,0);
+  box(g,3.25,.025,.07,M.gold,0,.075,-1.15);box(g,3.25,.025,.07,M.gold,0,.075,1.15);
+  box(g,.07,.025,2.3,M.gold,-1.55,.075,0);box(g,.07,.025,2.3,M.gold,1.55,.075,0);break;
+ case "bookshelf":
+  g.userData.radius=1.1;g.userData.height=2.8;
+  box(g,1.8,2.7,.65,w,0,1.35,0);box(g,1.7,.12,.7,d,0,2.7,0);
+  box(g,.12,2.6,.7,d,-.85,1.35,0);box(g,.12,2.6,.7,d,.85,1.35,0);
+  for(const yy of [.65,1.35,2.05]){box(g,1.65,.1,.65,d,0,yy,0);for(let i=0;i<4;i++){const colors=[0x9b3e35,0x315c82,0xb28b4d,0x47704a];box(g,.25,.48,.4,mat(colors[i]),-.58+i*.38,yy+.28,.02)}}break;
+ case "chair":
+  g.userData.radius=.75;g.userData.height=1.8;
+  box(g,1,.15,1,f,0,.85,0);box(g,1,.9,.15,w,0,1.3,-.43);
+  for(const xx of [-.4,.4])for(const zz of [-.4,.4])box(g,.12,.8,.12,d,xx,.4,zz);break;
+ case "nightstand":
+  g.userData.radius=.75;g.userData.height=1.4;
+  box(g,1.1,1.25,.9,w,0,.65,0);box(g,1.05,.08,.85,d,0,1.28,0);
+  box(g,.95,.38,.06,w,0,.95,.47);box(g,.95,.38,.06,w,0,.4,.47);
+  sphere(g,.055,metal,0,.95,.53);sphere(g,.055,metal,0,.4,.53);break;
+ }
+ return g;
+}
+const configs=[["bed",-4.5,-3.8],["wardrobe",4.6,-4.5],["desk",3.8,3.8],["sofa",-3.8,3.6],["table",0,1.2],["tv",0,-5.4],["plant",-5.2,.2],["lamp",5.1,1.5],["rug",0,4.6],["bookshelf",5.1,-1.2],["chair",1.8,3.5],["nightstand",-5.1,-4.8]];
+function buildFurniture(){
+ configs.forEach((c,i)=>{
+  const ref=createFurniture(A,c[0],c[1],c[2]);ref.userData.id=i;ref.userData.reference=true;scene.add(ref);referenceItems.push(ref);
+  const item=createFurniture(B,c[0],c[1],c[2]);item.userData.id=i;item.userData.homeX=B+c[1];item.userData.homeZ=c[2];item.userData.homeRot=0;item.userData.scored=false;scene.add(item);movableItems.push(item);
+ });
+}
+buildFurniture();
+const home=movableItems.map(o=>({x:o.position.x,y:o.position.y,z:o.position.z,rot:o.rotation.y}));
+
+/* ---------- اللاعب ---------- */
+const player=new THREE.Group(),bodyMat=mat(0x278fe0),skinMat=mat(0xe8bd9b),ghostMat=new THREE.MeshStandardMaterial({color:0x9ddfff,transparent:true,opacity:.4});
+const body=new THREE.Mesh(new THREE.CylinderGeometry(.3,.35,.85,12),bodyMat);body.position.y=.75;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),skinMat);head.position.y=1.48;player.add(head);
+const eyesMat=new THREE.MeshBasicMaterial({color:0x17212b});
+const eyeMeshes=[];
+for(const x of [-.12,.12]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),eyesMat);eye.position.set(x,1.5,-.29);player.add(eye);eyeMeshes.push(eye)}
+scene.add(player);
+
+/* ---------- حالة اللعبة ---------- */
+let phase="MENU",activeCenter=B,ghostMode=false,firstPerson=false;
+let yaw=0,pitch=.28,yawTarget=0,pitchTarget=.28,zoom=6.5;
+let held=null,nearest=null,carryDistance=2.7,editCount=0,score=0,correctItems=0;
+const itemVelocity=new Map();
+let modifySeconds=45,memorySeconds=60,restoreSeconds=120,timer=null,remaining=0;
+let joy={x:0,y:0},fly={up:false,down:false},rotateMode=false;
+const $=id=>document.getElementById(id);
+const roleBadge=$("roleBadge"),phaseBadge=$("phaseBadge"),statBadge=$("statBadge"),scoreBadge=$("scoreBadge"),hint=$("hint"),phaseBtn=$("phaseBtn"),modal=$("modal"),toastEl=$("toast");
+function toast(msg){toastEl.textContent=msg;toastEl.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>toastEl.style.display="none",1700)}
+function updateHud(){if(statBadge)statBadge.textContent="التعديلات: "+editCount;if(scoreBadge)scoreBadge.textContent="النقاط: "+score}
+function smoothAngle(a,b,t){let d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI;return a+d*t}
+function placePlayer(center){activeCenter=center;player.position.set(center,0,2.5);yaw=0;yawTarget=0;player.rotation.y=0}
+function setHint(s){hint.textContent=s}
+function setGhost(v){ghostMode=v;body.material=v?ghostMat:bodyMat;head.material=v?ghostMat:skinMat;$("flyControls").style.display=v?"flex":"none";$("ghostBtn").textContent=v?"إلغاء الشبح":"شبح"}
+function timerStart(seconds,callback){
+ clearInterval(timer);remaining=seconds;updateTimerHud();
+ timer=setInterval(()=>{remaining--;updateTimerHud();if(remaining<=0){clearInterval(timer);timer=null;callback()}},1000);
+}
+function updateTimerHud(){setHint("الوقت المتبقي: "+remaining+" ثانية");$("progressWrap").style.display="block";$("progress").style.transform="scaleX("+Math.max(0,remaining/(phase==="MODIFY"?modifySeconds:phase==="MEMORIZE"?memorySeconds:restoreSeconds))+")"}
+function stopTimer(){$("progressWrap").style.display="none";clearInterval(timer);timer=null}
+function updatePhaseButton(){
+ const labels={MODIFY:"إنهاء التغيير",MEMORIZE:"جارٍ الحفظ",RESTORE:"إنهاء الإعادة",RESULT:"جولة جديدة",MENU:"ابدأ"};
+ phaseBtn.textContent=labels[phase]||"انتظار";phaseBtn.disabled=phase==="MEMORIZE";
+}
+function setPhase(next){
+ stopTimer();phase=next;held=null;updateGrabUI();
+ if(next==="MODIFY"){
+  placePlayer(B);setGhost(false);if(roleBadge)roleBadge.textContent="الفريق: المُغيّر";if(phaseBadge)phaseBadge.textContent="مرحلة التغيير";
+  setHint("غيّر ترتيب الأغراض في الغرفة الثانية");timerStart(modifySeconds,()=>setPhase("MEMORIZE"));
+ }else if(next==="MEMORIZE"){
+  placePlayer(A);if(roleBadge)roleBadge.textContent="الفريق: الحافظ";if(phaseBadge)phaseBadge.textContent="مرحلة الحفظ";
+  setHint("احفظ أماكن الأغراض واتجاهاتها — لا يمكن تحريكها");timerStart(memorySeconds,()=>setPhase("RESTORE"));
+ }else if(next==="RESTORE"){
+  placePlayer(B);if(roleBadge)roleBadge.textContent="الفريق: الحافظ";if(phaseBadge)phaseBadge.textContent="مرحلة إعادة الترتيب";
+  setHint("أعد الأغراض إلى مواقعها واتجاهاتها الأصلية");timerStart(restoreSeconds,finishRound);
+ }else if(next==="RESULT"){finishRound();return}
+ updatePhaseButton();
+}
+function startGame(){
+ modifySeconds=Math.max(10,Math.min(180,Number($("modifyTime").value)||45));
+ memorySeconds=Math.max(10,Math.min(180,Number($("memoryTime").value)||60));
+ restoreSeconds=Math.max(20,Math.min(300,Number($("restoreTime").value)||120));
+ modal.style.display="none";setPhase("MODIFY");
+}
+function finishRound(){
+ stopTimer();phase="RESULT";held=null;updateGrabUI();correctItems=0;let total=movableItems.length;
+ movableItems.forEach((item,i)=>{
+  const h=home[i],dist=Math.hypot(item.position.x-h.x,item.position.z-h.z);
+  const angle=Math.abs(smoothAngle(h.rot,item.rotation.y,1)-h.rot);
+  if(dist<.65&&angle<.5)correctItems++;
+ });
+ score=correctItems*100;if(roleBadge)roleBadge.textContent="انتهت الجولة";if(phaseBadge)phaseBadge.textContent="النتيجة";
+ setHint("أعدت "+correctItems+" من "+total+" أغراض بشكل صحيح");updateHud();updatePhaseButton();
+ $("resultTitle")?.remove();
+ const panel=document.createElement("div");panel.id="resultTitle";panel.style.cssText="position:fixed;inset:0;z-index:30;background:#07111df0;display:flex;align-items:center;justify-content:center;padding:18px";
+ panel.innerHTML='<div style="background:#f4f7fa;color:#182738;border-radius:18px;padding:25px;text-align:center;width:100%;max-width:340px"><h2 style="color:#17699e;margin-bottom:14px">انتهت الجولة</h2><p style="margin-bottom:12px">الأغراض الصحيحة: '+correctItems+' / '+total+'</p><h2 style="margin-bottom:18px">النقاط: '+score+'</h2><button id="againBtn" style="width:100%">جولة جديدة</button><button id="closeResult" style="width:100%;background:#687b91">إغلاق</button></div>';
+ document.body.appendChild(panel);$("againBtn").onclick=()=>{panel.remove();resetFurniture();editCount=0;score=0;updateHud();setPhase("MODIFY")};$("closeResult").onclick=()=>panel.remove();
+}
+function resetFurniture(){movableItems.forEach((o,i)=>{o.position.set(home[i].x,home[i].y,home[i].z);o.rotation.set(0,home[i].rot,0)})}
+$("startBtn").onclick=startGame;
+phaseBtn.onclick=()=>{if(phase==="MODIFY")setPhase("MEMORIZE");else if(phase==="RESTORE")finishRound();else if(phase==="RESULT"){resetFurniture();setPhase("MODIFY")}};
+$("ghostBtn").onclick=()=>setGhost(!ghostMode);
+$("cameraBtn").onclick=()=>{firstPerson=!firstPerson;updateCamera()};
+$("rotateBtn").onclick=()=>{if(held){held.rotation.y+=Math.PI/12;toast("تم تدوير الغرض 15°")}};
+
+/* ---------- تحديد الغرض ---------- */
+const raycaster=new THREE.Raycaster(),centerPoint=new THREE.Vector2(0,0);
+const selectionBox=new THREE.BoxHelper(new THREE.Group(),0x35e6ff);selectionBox.visible=false;scene.add(selectionBox);
+function rootFurniture(obj){let p=obj;while(p&&p!==scene){if(p.userData&&p.userData.id!==undefined&&p.userData.reference!==true)return p;p=p.parent}return null}
+function findTarget(){
+ raycaster.setFromCamera(centerPoint,camera);
+ const hits=raycaster.intersectObjects(movableItems,true);
+ for(const hit of hits){const root=rootFurniture(hit.object);if(root)return root}
+ return null;
+}
+function updateTarget(){
+ if(held||phase==="MEMORIZE"||phase==="MENU"){selectionBox.visible=false;nearest=null;return}
+ nearest=findTarget();if(nearest){selectionBox.setFromObject(nearest);selectionBox.visible=true}else selectionBox.visible=false;
+}
+function updateGrabUI(){
+ const b=$("grabBtn");b.classList.toggle("holding",!!held);b.textContent=held?"وضع":"مسك";
+ $("carryHelp").style.display=held?"block":"none";
+ $("rotateBtn").style.display=held?"block":"none";
+}
+function canEdit(){return phase==="MODIFY"||phase==="RESTORE"}
+function grabAction(){
+ if(networkGame){const allowed=(phase==="MODIFY"&&myTeam==="change")||(phase==="RESTORE"&&myTeam==="restore");if(!allowed){toast("دور فريقك هو المراقبة الآن");return}}
+ if(!canEdit()){toast("لا يمكنك تحريك الأغراض في هذه المرحلة");return}
+ if(held){
+  if(tryPlaceHeld()){held=null;updateGrabUI();editCount++;updateHud();toast("تم وضع الغرض")}else toast("المكان غير مناسب — الغرض ما زال ممسوكاً");
+  return;
+ }
+ if(!nearest){toast("وجّه نظرك نحو غرض قريب أولاً");return}
+ held=nearest;carryDistance=2.7;carryHeight=0;updateGrabUI();setHint("اسحب زر المسك لتقريب الغرض أو إبعاده، وانظر للأعلى أو الأسفل للتحكم بارتفاعه");
+}
+$("grabBtn").onclick=()=>{if(suppressGrabClick){suppressGrabClick=false;return}if(!held)grabAction();else if(!grabPointerActive)grabAction()};
+function boundsAt(item,x,y,z){
+ const old=item.position.clone();item.position.set(x,y,z);item.updateMatrixWorld(true);
+ const b=new THREE.Box3().setFromObject(item);item.position.copy(old);item.updateMatrixWorld(true);return b;
+}
+function overlaps(item,x,z){
+ const candidate=boundsAt(item,x,item.position.y,z);candidate.min.y+=.015;candidate.max.y-=.015;
+ for(const other of movableItems){if(other===item)continue;other.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(other);b.min.y+=.015;b.max.y-=.015;if(candidate.intersectsBox(b))return true;}
+ return false;
+}
+function insideRoom(item,x,z){
+ const b=boundsAt(item,x,item.position.y,z);
+ return b.min.x>=B-6.88&&b.max.x<=B+6.88&&b.min.z>=-6.88&&b.max.z<=6.88;
+}
+function validPlacement(item,x,z){return insideRoom(item,x,z)&&!overlaps(item,x,z)}
+function tryPlaceHeld(){
+ if(!held)return false;
+ const x=held.position.x,z=held.position.z;
+ if(!validPlacement(held,x,z))return false;
+ return true;
+}
+function targetCarryPosition(){
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const p=player.position.clone().add(forward.multiplyScalar(carryDistance));
+ return p;
+}
+function moveHeld(delta){
+ if(!held)return;
+ const p=targetCarryPosition();
+ // ارتفاع ذكي: الأرض للأثاث الثقيل، مع تعويض بسيط عند حمل القطع الطويلة
+ const desiredY=Math.max(0,Math.min(2.8,1.05+Math.sin(pitch)*carryDistance));
+ const x=held.position.x+(p.x-held.position.x)*Math.min(1,delta*9);
+ const z=held.position.z+(p.z-held.position.z)*Math.min(1,delta*9);
+ const y=held.position.y+(desiredY-held.position.y)*Math.min(1,delta*8);
+ // تصادم الغرض مع حدود الغرفة ومع بقية الأثاث؛ يبقى في مكانه عند العائق
+ if(insideRoom(held,x,z)&&!overlaps(held,x,z)){held.position.x=x;held.position.z=z}
+ held.position.y=y;
+}
+let grabPointerActive=false,grabPointerId=null,grabStartY=0,grabStartDistance=2.7,grabDragged=false,suppressGrabClick=false;
+const grabBtn=$("grabBtn");
+grabBtn.addEventListener("pointerdown",e=>{
+ if(!held)return;
+ e.preventDefault();grabPointerActive=true;grabPointerId=e.pointerId;grabStartY=e.clientY;grabStartDistance=carryDistance;grabDragged=false;grabBtn.setPointerCapture(e.pointerId);
+});
+grabBtn.addEventListener("pointermove",e=>{
+ if(!grabPointerActive||e.pointerId!==grabPointerId)return;
+ const dy=grabStartY-e.clientY;
+ if(Math.abs(dy)>4)grabDragged=true;
+ carryDistance=Math.max(1.25,Math.min(5.2,grabStartDistance+dy*.012));
+});
+function stopGrabPointer(e){
+ if(!grabPointerActive||e.pointerId!==grabPointerId)return;
+ grabPointerActive=false;grabPointerId=null;
+ suppressGrabClick=grabDragged;
+}
+grabBtn.addEventListener("pointerup",stopGrabPointer);grabBtn.addEventListener("pointercancel",stopGrabPointer);
+
+/* ---------- فيزياء الأغراض بعد الإفلات ---------- */
+function updateItemPhysics(dt){
+ for(const item of movableItems){
+  if(item===held)continue;
+  let v=itemVelocity.get(item);if(!v){v=new THREE.Vector3();itemVelocity.set(item,v)}
+  if(Math.abs(v.y)<.001&&item.position.y<=.001)continue;
+  v.y-=9.8*dt;
+  const oldY=item.position.y,nextY=Math.max(0,oldY+v.y*dt);
+  const oldBox=boundsAt(item,item.position.x,oldY,item.position.z);
+  const nextBox=boundsAt(item,item.position.x,nextY,item.position.z);
+  let landed=false,landingY=0;
+  if(v.y<=0){
+   for(const other of movableItems){if(other===item)continue;other.updateMatrixWorld(true);const ob=new THREE.Box3().setFromObject(other);
+    const horizontal=nextBox.max.x>ob.min.x&&nextBox.min.x<ob.max.x&&nextBox.max.z>ob.min.z&&nextBox.min.z<ob.max.z;
+    if(horizontal&&oldBox.min.y>=ob.max.y-.06&&nextBox.min.y<=ob.max.y){const localBottom=oldBox.min.y-oldY;const candidateY=ob.max.y-localBottom;if(candidateY>landingY)landingY=candidateY;landed=true;}
+   }
+  }
+  if(landed){item.position.y=landingY;v.y=0}else if(nextY===0){item.position.y=0;v.y=0}else item.position.y=nextY;
+  // احتكاك أفقي خفيف مع منع اختراق الأثاث والجدران
+  v.x*=Math.pow(.08,dt);v.z*=Math.pow(.08,dt);
+  const nx=item.position.x+v.x*dt,nz=item.position.z+v.z*dt;
+  if(insideRoom(item,nx,nz)&&!overlaps(item,nx,nz)){item.position.x=nx;item.position.z=nz}else{v.x=0;v.z=0}
+ }
+}
+/* ---------- تصادم اللاعب ---------- */
+function playerBlocked(x,z){
+ const r=.36;if(x<activeCenter-6.5||x>activeCenter+6.5||z<-6.5||z>6.5)return true;
+ for(const item of [...movableItems,...referenceItems]){
+  item.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(item);
+  if(x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z&&b.max.y>.15)return true;
+ }
+ for(const wall of staticColliders){
+  wall.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(wall);
+  if(x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z&&b.max.y>.15&&b.min.y<1.8)return true;
+ }
+ return false;
+}
+function movePlayer(dx,dz){
+ const nx=player.position.x+dx,nz=player.position.z+dz;
+ if(!playerBlocked(nx,player.position.z))player.position.x=nx;
+ if(!playerBlocked(player.position.x,nz))player.position.z=nz;
+}
+
+/* ---------- الكاميرا والتحكم ---------- */
+function updateCamera(){
+ const target=new THREE.Vector3(player.position.x,player.position.y+(firstPerson?1.58:1.15),player.position.z);
+ player.children.forEach(part=>part.visible=!firstPerson);
+ if(firstPerson){
+  camera.position.copy(target);camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;camera.rotation.z=0;
+  $("crosshair").style.display="block";$("cameraBtn").innerHTML="منظور<br>أول";
+ }else{
+  const h=Math.cos(pitch)*zoom,v=Math.sin(pitch)*zoom;
+  const desired=new THREE.Vector3(target.x+Math.sin(yaw)*h,target.y+v,target.z+Math.cos(yaw)*h);
+  desired.x=Math.max(activeCenter-6.7,Math.min(activeCenter+6.7,desired.x));desired.z=Math.max(-6.7,Math.min(6.7,desired.z));
+  camera.position.lerp(desired,.2);camera.lookAt(target);$("crosshair").style.display="none";$("cameraBtn").innerHTML="منظور<br>ثالث";
+ }
+}
+const joystick=$("joystick"),stick=$("stick");let joyActive=false,joyPointer=null;
+function updateJoy(x,y){
+ const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=x-cx,dy=y-cy;
+ const max=38,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}
+ stick.style.transform=`translate(${dx}px,${dy}px)`;joy.x=dx/max;joy.y=dy/max;
+}
+joystick.addEventListener("pointerdown",e=>{joyActive=true;joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);updateJoy(e.clientX,e.clientY)});
+joystick.addEventListener("pointermove",e=>{if(joyActive&&e.pointerId===joyPointer)updateJoy(e.clientX,e.clientY)});
+function stopJoy(e){if(e.pointerId!==joyPointer)return;joyActive=false;joyPointer=null;joy.x=joy.y=0;stick.style.transform="translate(0px,0px)"}
+joystick.addEventListener("pointerup",stopJoy);joystick.addEventListener("pointercancel",stopJoy);
+let lookPointer=null,lastX=0,lastY=0;
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(e.target.closest("button")||e.target.closest("#joystick"))return;
+ lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener("pointermove",e=>{
+ if(lookPointer!==e.pointerId)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+ yawTarget-=dx*lookSensitivity;pitchTarget-=dy*.005;pitchTarget=Math.max(-1.48,Math.min(1.48,pitchTarget));
+});
+function stopLook(e){if(lookPointer===e.pointerId)lookPointer=null}
+renderer.domElement.addEventListener("pointerup",stopLook);renderer.domElement.addEventListener("pointercancel",stopLook);
+const keys={};window.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+$("upBtn").onpointerdown=()=>fly.up=true;$("upBtn").onpointerup=$("upBtn").onpointercancel=()=>fly.up=false;
+$("downBtn").onpointerdown=()=>fly.down=true;$("downBtn").onpointerup=$("downBtn").onpointercancel=()=>fly.down=false;
+function updateMovement(dt){
+ let f=-joy.y,s=joy.x;
+ if(keys.w||keys.arrowup)f=1;if(keys.s||keys.arrowdown)f=-1;if(keys.a||keys.arrowleft)s=-1;if(keys.d||keys.arrowright)s=1;
+ const len=Math.hypot(f,s);if(len>1){f/=len;s/=len}
+ const speed=ghostMode?Math.max(5.2,moveSpeed):moveSpeed;
+ const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*speed*dt;
+ if(ghostMode){player.position.x+=dx;player.position.z+=dz;player.position.y+=(Number(fly.up)-Number(fly.down))*speed*dt}
+ else movePlayer(dx,dz);
+ player.rotation.y=smoothAngle(player.rotation.y,yaw,.18);
+ moveHeld(dt);
+}
+
+/* ---------- اللعب الجماعي التجريبي ---------- */
+let peer=null,connections=new Map(),isHost=false,netPlayers=new Map(),myId=null,myTeam=null,roomCode=null,networkGame=false,networkTick=0;
+const netPanel=$("networkPanel"),mainPanel=$("mainPanel");
+function showNetwork(){mainPanel.style.display="none";netPanel.style.display="block";modal.style.display="flex"}
+$("multiplayerBtn").onclick=showNetwork;
+$("backBtn").onclick=()=>{netPanel.style.display="none";mainPanel.style.display="block";modal.style.display="flex"};
+function netStatus(s){$("netStatus").textContent=s}
+function loadPeer(cb){
+ if(window.Peer){cb();return}
+ netStatus("جارٍ تحميل الاتصال...");
+ let script=document.getElementById("peerjs-lib");
+ if(script){script.addEventListener("load",cb,{once:true});return}
+ script=document.createElement("script");script.id="peerjs-lib";script.src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";script.onload=cb;script.onerror=()=>netStatus("تعذر تحميل الاتصال. تحقق من الإنترنت.");document.head.appendChild(script);
+}
+function teamForNewPlayer(){const a=[...netPlayers.values()].filter(p=>p.team==="change").length,b=[...netPlayers.values()].filter(p=>p.team==="restore").length;if(a>=4&&b>=4)return null;return a<=b&&a<4?"change":b<4?"restore":"change"}
+function sendAll(data){connections.forEach(c=>{if(c.open)try{c.send(data)}catch(e){}})}
+function renderLobby(){
+ const a=[...netPlayers.values()].filter(p=>p.team==="change"),b=[...netPlayers.values()].filter(p=>p.team==="restore");
+ $("changeSlots").innerHTML=a.map(p=>'<div style="background:white;border-radius:6px;padding:5px;margin:4px 0;font-size:11px">'+p.name+'</div>').join("");
+ $("restoreSlots").innerHTML=b.map(p=>'<div style="background:white;border-radius:6px;padding:5px;margin:4px 0;font-size:11px">'+p.name+'</div>').join("");
+ $("playerCount").textContent="اللاعبون: "+netPlayers.size+" / 8";$("roomCodeDisplay").textContent=roomCode||"------";
+ $("hostStartBtn").style.display=isHost?"block":"none";$("hostStartBtn").disabled=!(a.length&&b.length&&netPlayers.size>=2);
+}
+function broadcastLobby(){renderLobby();sendAll({type:"lobby",players:[...netPlayers.values()],code:roomCode})}
+function createOnlineRoom(){
+ loadPeer(()=>{
+  isHost=true;myId="host";myTeam="change";roomCode=Math.random().toString(36).slice(2,8).toUpperCase();
+  netPlayers.clear();connections.clear();netPlayers.set("host",{id:"host",name:"المضيف",team:"change"});
+  peer=new Peer("memory3d-"+roomCode.toLowerCase());
+  netStatus("جارٍ إنشاء الغرفة...");
+  peer.on("open",()=>{$("lobby").style.display="block";renderLobby();netStatus("الغرفة جاهزة. أرسل الرمز لأصدقائك.")});
+  peer.on("connection",conn=>{
+   conn.on("open",()=>{
+    if(netPlayers.size>=8){conn.send({type:"reject",reason:"الغرفة ممتلئة"});conn.close();return}
+    const team=teamForNewPlayer(),id=conn.peer;if(!team){conn.close();return}
+    netPlayers.set(id,{id,name:"لاعب "+id.slice(-3),team});connections.set(id,conn);
+    conn.on("data",data=>{if(data.type==="state"&&networkGame){const p=netPlayers.get(id);if(p){p.x=data.player.x;p.y=data.player.y;p.z=data.player.z;p.rotation=data.player.rotation}
+      if(data.items&&((phase==="MODIFY"&&p.team==="change")||(phase==="RESTORE"&&p.team==="restore")))applyItems(data.items);
+    }});
+    conn.on("close",()=>{connections.delete(id);netPlayers.delete(id);broadcastLobby()});
+    conn.send({type:"welcome",id,team,code:roomCode});broadcastLobby();
+   });
+  });
+  peer.on("error",e=>netStatus("خطأ اتصال: "+e.type));
+ });
+}
+function joinOnlineRoom(){
+ const code=$("roomCodeInput").value.trim().toUpperCase();if(code.length!==6){netStatus("أدخل رمزاً من 6 أحرف");return}
+ loadPeer(()=>{
+  isHost=false;roomCode=code;peer=new Peer();netStatus("جارٍ الاتصال...");
+  peer.on("open",()=>{const c=peer.connect("memory3d-"+code.toLowerCase(),{reliable:true});c.on("open",()=>{connections.set("host",c);c.on("data",handleOnlineData);netStatus("تم الاتصال بالغرفة، انتظر المضيف")});c.on("error",()=>netStatus("تعذر الاتصال"))});
+  peer.on("error",e=>netStatus("تعذر الاتصال: "+e.type));
+ });
+}
+function handleOnlineData(data){
+ if(!data)return;
+ if(data.type==="welcome"){myId=data.id;myTeam=data.team;return}
+ if(data.type==="lobby"){roomCode=data.code;netPlayers.clear();data.players.forEach(p=>netPlayers.set(p.id,p));$("lobby").style.display="block";renderLobby();return}
+ if(data.type==="reject"){netStatus(data.reason);return}
+ if(data.type==="start"){networkGame=true;modal.style.display="none";setPhase("MODIFY");return}
+ if(data.type==="phase"){setPhase(data.phase);return}
+ if(data.type==="state"){applyItems(data.items||[]);return}
+}
+function applyItems(items){items.forEach(d=>{const o=movableItems[d.id];if(!o)return;o.position.set(d.x,d.y,d.z);o.rotation.y=d.rotation})}
+function onlineStart(){
+ if(!isHost)return;networkGame=true;modal.style.display="none";setPhase("MODIFY");sendAll({type:"start"});
+}
+$("createRoomBtn").onclick=createOnlineRoom;$("joinRoomBtn").onclick=joinOnlineRoom;$("hostStartBtn").onclick=onlineStart;
+function networkUpdate(){
+ if(!networkGame)return;
+ const now=performance.now();if(now-networkTick<120)return;networkTick=now;
+ if(isHost){
+  const state={type:"state",items:movableItems.map(o=>({id:o.userData.id,x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y}))};sendAll(state);
+ }else if(myId){
+  const allowed=(phase==="MODIFY"&&myTeam==="change")||(phase==="RESTORE"&&myTeam==="restore");
+  const c=connections.get("host");if(c&&c.open)c.send({type:"state",player:{x:player.position.x,y:player.position.y,z:player.position.z,rotation:player.rotation.y},items:allowed?movableItems.map(o=>({id:o.userData.id,x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y})):[]});
+ }
+}
+const baseSetPhase=setPhase;
+setPhase=function(next){
+ baseSetPhase(next);
+ if(networkGame){
+  const center=next==="RESTORE"?(myTeam==="change"?A:B):(myTeam==="change"?B:A);
+  placePlayer(center);
+ }
+ if(networkGame&&isHost)sendAll({type:"phase",phase:next});
+};
+$("grabBtn").addEventListener("click",()=>{
+ if(networkGame){
+  const allowed=(phase==="MODIFY"&&myTeam==="change")||(phase==="RESTORE"&&myTeam==="restore");
+  if(!allowed&&held){held=null;updateGrabUI();toast("هذا الفريق لا يغيّر الأغراض الآن")}
+ }
+});
+/* أزرار الشبكة الأساسية */
+window.addEventListener("beforeunload",()=>{if(peer)try{peer.destroy()}catch(e){}});
+
+/* ---------- حلقة الرسم ---------- */
+let previous=performance.now();
+function animate(){
+ requestAnimationFrame(animate);
+ const now=performance.now(),dt=Math.min((now-previous)/1000,.05);previous=now;
+ yaw=smoothAngle(yaw,yawTarget,.2);pitch+=(pitchTarget-pitch)*.2;
+ updateMovement(dt);updateItemPhysics(dt);updateTarget();updateCamera();networkUpdate();renderer.render(scene,camera);
+}
+window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5))});
+placePlayer(B);updateGrabUI();updateCamera();updateHud();updatePhaseButton();animate();
+
+/* ===== القائمة الجديدة + المابات والشخصيات المصنوعة برمجياً ===== */
+const MAPS=[
+ ['الشقة العصرية',0xc8d5dc,0x8a674b,0x9bbbd0],['جناح الفندق',0xd9d0c1,0x6d5545,0xb4a7a0],['الفصل الدراسي',0xd6d1b9,0x987b4e,0x9db7c6],['غرفة الألعاب',0x514d68,0x292b42,0x7776a8],['المنزل المهجور',0x77716b,0x514235,0x777b80],['المختبر',0xc5d6d5,0x697e83,0x9dc8d0],['القصر',0xe0d2b3,0x795b38,0xb7a1a0],['المكتبة',0x9c8870,0x553b2c,0x9a8c78],['الورشة',0x8c969b,0x555b60,0x82939c],['الكوخ الثلجي',0xdce8ed,0x9a8874,0xa8c8dc]
+];
+const CHARACTERS=[
+ ['المستكشف',0x278fe0,0xe8bd9b,0x34251f,'cap'],['الحارس',0x34495e,0xc88f6b,0x1d2026,'helmet'],['الرياضي',0xd94b45,0xe7b995,0x3b2920,'band'],['العالِم',0xe8e9ed,0xd9a982,0x51402f,'glasses'],['الرحّالة',0x9a6a3c,0xc99570,0x2b211b,'hat'],['النينجا',0x242936,0xb98263,0x17191f,'mask'],['الفنّان',0x8e62b5,0xe8b99c,0x57382c,'beret'],['الميكانيكي',0x4f8b76,0xb98262,0x28201b,'goggles'],['رائد الفضاء',0xd8e2e8,0xc88e6c,0x3a2d29,'space'],['المحقق',0x554c46,0xe2b89a,0x30231e,'coat']
+];
+const palettes=MAPS.map(m=>({wall:mat(m[1]),floor:mat(m[2]),sky:new THREE.Color(m[3])}));
+let selectedMap=0,selectedCharacter=0,moveSpeed=3.2,lookSensitivity=.006;
+const mapSelect=$('mapSelect'),characterSelect=$('characterSelect');
+MAPS.forEach((m,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+m[0];mapSelect.appendChild(o)});
+CHARACTERS.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+c[0];characterSelect.appendChild(o)});
+function showOnlyPanel(id){['mainPanel','setupPanel','settingsPanel','aboutPanel','networkPanel'].forEach(k=>$(k).style.display=k===id?'block':'none');modal.style.display='flex'}
+$('soloMenuBtn').onclick=()=>showOnlyPanel('setupPanel');
+$('setupBackBtn').onclick=()=>showOnlyPanel('mainPanel');
+$('settingsMenuBtn').onclick=()=>showOnlyPanel('settingsPanel');
+$('settingsBackBtn').onclick=()=>showOnlyPanel('mainPanel');
+$('aboutMenuBtn').onclick=()=>showOnlyPanel('aboutPanel');
+$('aboutBackBtn').onclick=()=>showOnlyPanel('mainPanel');
+$('multiplayerBtn').onclick=showNetwork;
+$('moveSpeedSetting').onchange=e=>{moveSpeed=Math.max(1,Math.min(8,Number(e.target.value)||3));toast('تم تحديث سرعة الحركة')};
+$('lookSetting').onchange=e=>{lookSensitivity=Math.max(.001,Math.min(.015,(Number(e.target.value)||6)*.001));toast('تم تحديث حساسية الكاميرا')};
+$('shadowSetting').onchange=e=>{renderer.shadowMap.enabled=e.target.value==='1';toast('تم تحديث الظلال')};
+const oldStartGame=startGame;
+startGame=function(){selectedMap=Number(mapSelect.value)||0;selectedCharacter=Number(characterSelect.value)||0;applyMap(selectedMap);applyCharacter(selectedCharacter);oldStartGame()};
+function applyMap(index){
+ const pal=palettes[index];scene.background.copy(pal.sky);scene.fog.color.copy(pal.sky);
+ scene.traverse(o=>{if(!o.isMesh||!o.material)return;if(o.material===M.wall)o.material=pal.wall;else if(o.material===M.floor)o.material=pal.floor});
+ const layouts=[
+ [[-4.5,-3.8],[4.6,-4.5],[3.8,3.8],[-3.8,3.6],[0,1.2],[0,-5.4],[-5.2,.2],[5.1,1.5],[0,4.6],[5.1,-1.2],[1.8,3.5],[-5.1,-4.8]],
+ [[-4.8,-4],[4.8,-4],[0,4.7],[-4.4,3.8],[0,0],[0,-5.2],[-5.3,1],[5.2,1],[0,3],[5.1,-1.3],[2.1,3.7],[-5,-5]],
+ [[-4.5,-4],[4.8,-4],[3.8,3.7],[-3.8,3.7],[0,0],[0,-5.4],[-5.3,0],[5.2,1.2],[0,4.6],[5.1,-1],[1.8,3.4],[-5,-5]],
+ [[-4.8,-3.8],[4.7,-4.4],[4,3.8],[-4,3.7],[0,0],[0,-5.4],[-5,.2],[5,1.3],[0,4.7],[5,-1.1],[1.8,3.6],[-5,-4.8]],
+ [[-4.7,-4],[4.7,-4.5],[4,3.7],[-4,3.8],[0,0],[0,-5.4],[-5,.5],[5,1.4],[0,4.7],[5,-1.1],[1.7,3.4],[-5,-5]],
+ [[-4.5,-4],[4.6,-4.5],[3.8,3.8],[-3.8,3.7],[0,1],[0,-5.4],[-5,.2],[5,1.5],[0,4.6],[5,-1.2],[1.8,3.5],[-5,-4.8]],
+ [[-4.5,-4],[4.6,-4.5],[3.8,3.8],[-3.8,3.6],[0,1.2],[0,-5.4],[-5.2,.2],[5.1,1.5],[0,4.6],[5.1,-1.2],[1.8,3.5],[-5.1,-4.8]],
+ [[-4.7,-4],[4.8,-4.5],[3.8,3.7],[-3.8,3.8],[0,0],[0,-5.4],[-5.1,.1],[5.1,1.4],[0,4.6],[5,-1.2],[1.8,3.4],[-5,-4.8]],
+ [[-4.5,-4],[4.7,-4.5],[3.8,3.8],[-3.8,3.6],[0,0],[0,-5.4],[-5.2,.2],[5.1,1.5],[0,4.6],[5.1,-1.2],[1.8,3.5],[-5.1,-4.8]],
+ [[-4.5,-3.8],[4.6,-4.5],[3.8,3.8],[-3.8,3.6],[0,1.2],[0,-5.4],[-5.2,.2],[5.1,1.5],[0,4.6],[5.1,-1.2],[1.8,3.5],[-5.1,-4.8]]
+ ];
+ const pos=layouts[index];
+ [referenceItems,movableItems].forEach(arr=>arr.forEach((o,i)=>{o.position.x=(arr===referenceItems?A:B)+pos[i][0];o.position.z=pos[i][1];o.position.y=0;o.rotation.y=0}));
+ for(let i=0;i<movableItems.length;i++){home[i]={x:movableItems[i].position.x,y:0,z:movableItems[i].position.z,rot:0};movableItems[i].userData.homeX=home[i].x;movableItems[i].userData.homeZ=home[i].z}
+ resetFurniture();
+}
+function applyCharacter(index){
+ const c=CHARACTERS[index];while(player.children.length)player.remove(player.children[0]);
+ const torsoMat=mat(c[1]),skin=mat(c[2]),hair=mat(c[3]),shoe=mat(0x252a31),accent=mat([0xe5b84e,0x3f8fbb,0x54b77b,0xeeeeee,0xb97b43,0x9b3030,0xd66f9b,0xd5a642,0x8dc9df,0x9b8b75][index]);
+ const torso=new THREE.Mesh(new THREE.CylinderGeometry(.34,.4,.9,12),torsoMat);torso.position.y=.82;player.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),skin);head.position.y=1.53;player.add(head);
+ const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.325,14,8,0,Math.PI*2,0,Math.PI*.48),hair);hairCap.position.y=1.68;player.add(hairCap);
+ for(const x of [-.14,.14]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),mat(0x18202a));eye.position.set(x,1.54,-.285);player.add(eye)}
+ // ذراعان وساقان مع تفاصيل لونية بسيطة
+ for(const x of [-.43,.43]){const arm=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.62,9),torsoMat);arm.position.set(x,.9,0);arm.rotation.z=x<0?-.12:.12;player.add(arm);const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,9,7),skin);hand.position.set(x,.56,0);player.add(hand)}
+ for(const x of [-.19,.19]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.13,.14,.55,9),shoe);leg.position.set(x,.27,0);player.add(leg)}
+ const badge=new THREE.Mesh(new THREE.BoxGeometry(.23,.18,.035),accent);badge.position.set(0,.98,-.36);player.add(badge);
+ // اختلافات ظلية واضحة لكل شخصية
+ if(c[4]==='cap'||c[4]==='hat'||c[4]==='beret'||c[4]==='helmet'||c[4]==='space'){
+  const hat=new THREE.Mesh(new THREE.CylinderGeometry(.36,.34,.12,12),accent);hat.position.y=1.86;player.add(hat);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(.25,12,8),accent);top.position.y=1.9;top.scale.y=.45;player.add(top);
+ }
+ if(c[4]==='mask'){const mask=new THREE.Mesh(new THREE.BoxGeometry(.42,.16,.08),hair);mask.position.set(0,1.43,-.29);player.add(mask)}
+ if(c[4]==='glasses'||c[4]==='goggles'){for(const x of [-.13,.13]){const lens=new THREE.Mesh(new THREE.TorusGeometry(.09,.025,6,12),mat(0x20252b));lens.position.set(x,1.55,-.31);player.add(lens)}}
+ if(c[4]==='band'){const band=new THREE.Mesh(new THREE.BoxGeometry(.58,.09,.08),accent);band.position.set(0,1.72,-.02);player.add(band)}
+ if(c[4]==='coat'){const coat=new THREE.Mesh(new THREE.BoxGeometry(.7,.55,.12),accent);coat.position.set(0,.82,.02);player.add(coat)}
+ if(c[4]==='space'){const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.055,8,18),accent);ring.position.y=1.55;player.add(ring)}
+ bodyMat.color.setHex(c[1]);skinMat.color.setHex(c[2]);
+}
+/* ضبط القائمة الابتدائية وإخفاء اختيار الوقت حتى يختار اللاعب اللعب الفردي */
+showOnlyPanel('mainPanel');applyCharacter(0);
+
+</script>
+</body>
+</html>
