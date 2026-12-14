@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "DWOAK_1.1_Custom_UI_Popup_Icon_Sounds_Source.zip"
+      - "patch_dwoak_1_2.py"
       - ".github/workflows/dwoak-android.yml"
 
 permissions:
@@ -21,109 +22,9 @@ jobs:
         run: |
           mkdir -p DWOAK
           unzip -q DWOAK_1.1_Custom_UI_Popup_Icon_Sounds_Source.zip -d DWOAK
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("DWOAK/app/src/main/assets/www/index.html")
-          s = p.read_text(encoding="utf-8")
-
-          css_anchor = "</style>"
-          css_patch = """
-            html, body {
-              width: 100%;
-              max-width: 100%;
-              overflow-x: hidden !important;
-            }
-            body { position: relative; }
-            .container, header, .tabs, .sound-picker-wrap {
-              width: 100%;
-              max-width: 100%;
-              min-width: 0;
-            }
-            .card, .card-head, .med-title-wrap { min-width: 0; }
-            .med-title-wrap { flex: 1 1 auto; }
-            .med-title-wrap > div:last-child {
-              min-width: 0;
-              overflow-wrap: anywhere;
-              word-break: break-word;
-            }
-            .badge { max-width: 48%; white-space: normal; overflow-wrap: anywhere; }
-            .log-toolbar { display: flex; justify-content: flex-start; margin-bottom: 12px; }
-            .log-delete-btn {
-              border: 1px solid #fecaca; background: #fff1f2; color: #b91c1c;
-              border-radius: 10px; padding: 8px 11px; font-weight: 700; font-size: .82rem;
-              cursor: pointer; flex-shrink: 0;
-            }
-            .log-card-actions { display:flex; align-items:center; gap:8px; }
-          """
-          assert css_anchor in s
-          s = s.replace(css_anchor, css_patch + "\\n" + css_anchor, 1)
-
-          old_log = """      container.innerHTML = state.logs.map(l => `
-        <div class="card">
-          <div class="card-head">
-            <div class="med-title-wrap">
-              <div class="med-avatar" style="background:var(--ok-bg);color:var(--ok);">${ICONS.check}</div>
-              <div>
-                <h3 class="med-name">${l.medName}</h3>
-                <p class="med-dose">${l.dose || 'جرعة مسجلة'}</p>
-              </div>
-            </div>
-            <span class="badge badge-ok">${formatTime12(l.time)}</span>
-          </div>
-        </div>
-      `).join('');"""
-          new_log = """      container.innerHTML = `
-        <div class="log-toolbar">
-          <button class="log-delete-btn" type="button" data-action="clear-logs">حذف كل السجل</button>
-        </div>
-        ` + state.logs.map(l => `
-        <div class="card">
-          <div class="card-head">
-            <div class="med-title-wrap">
-              <div class="med-avatar" style="background:var(--ok-bg);color:var(--ok);">${ICONS.check}</div>
-              <div>
-                <h3 class="med-name">${l.medName}</h3>
-                <p class="med-dose">${l.dose || 'جرعة مسجلة'}</p>
-              </div>
-            </div>
-            <div class="log-card-actions">
-              <span class="badge badge-ok">${formatTime12(l.time)}</span>
-              <button class="log-delete-btn" type="button" data-action="delete-log" data-id="${l.id}" aria-label="حذف السجل">حذف</button>
-            </div>
-          </div>
-        </div>
-      `).join('');"""
-          assert old_log in s, "History render block was not found; refusing to patch."
-          s = s.replace(old_log, new_log, 1)
-
-          old_actions = """      if (action === 'take') takeDose(id);
-      if (action === 'delete') deleteMed(id);"""
-          new_actions = """      if (action === 'take') takeDose(id);
-      if (action === 'delete') deleteMed(id);
-      if (action === 'delete-log') {
-        if (confirm('هل تريد حذف هذا السجل؟')) {
-          state.logs = state.logs.filter(item => String(item.id) !== String(id));
-          saveState();
-          render();
-        }
-      }
-      if (action === 'clear-logs') {
-        if (state.logs.length && confirm('هل تريد حذف سجل الجرعات بالكامل؟ لا يمكن التراجع عن هذا الإجراء.')) {
-          state.logs = [];
-          saveState();
-          render();
-        }
-      }"""
-          assert old_actions in s, "Delegated action block was not found; refusing to patch."
-          s = s.replace(old_actions, new_actions, 1)
-
-          p.write_text(s, encoding="utf-8")
-          print("DWOAK history deletion and horizontal overflow fixes applied.")
-          PY
-          sed -i 's/versionCode 1/versionCode 3/' DWOAK/app/build.gradle
-          sed -i 's/versionCode 2/versionCode 3/' DWOAK/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.2"/' DWOAK/app/build.gradle
-          sed -i 's/versionName "1.1"/versionName "1.2"/' DWOAK/app/build.gradle
+          python3 patch_dwoak_1_2.py
+          sed -i 's/versionCode [0-9]*/versionCode 3/' DWOAK/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "1.2"/' DWOAK/app/build.gradle
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
