@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "DWOAK-source.zip"
+      - "DWOAK_1.0_Background_Alarms_Fixed_Source-3.zip"
       - ".github/workflows/dwoak-android.yml"
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - name: Extract DWOAK project
         run: |
           mkdir -p DWOAK
-          unzip -q DWOAK-source.zip -d DWOAK
+          unzip -q DWOAK_1.0_Background_Alarms_Fixed_Source-3.zip -d DWOAK
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
