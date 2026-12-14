@@ -68,18 +68,27 @@ old_actions = """      if (action === 'take') takeDose(id);
 new_actions = """      if (action === 'take') takeDose(id);
       if (action === 'delete') deleteMed(id);
       if (action === 'delete-log') {
-        if (confirm('هل تريد حذف هذا السجل؟')) {
-          state.logs = state.logs.filter(item => String(item.id) !== String(id));
-          saveState();
-          render();
-        }
+        // Delete directly: native confirm() is not reliably supported by this WebView.
+        state.logs = state.logs.filter(item => String(item.id) !== String(id));
+        saveState();
+        render();
       }
       if (action === 'clear-logs') {
-        if (state.logs.length && confirm('هل تريد حذف سجل الجرعات بالكامل؟ لا يمكن التراجع عن هذا الإجراء.')) {
-          state.logs = [];
-          saveState();
-          render();
-        }
+        if (!state.logs.length) return;
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;';
+        overlay.innerHTML = '<div style="width:100%;max-width:320px;background:var(--card,#fff);color:var(--text,#222);border-radius:18px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.25);text-align:center"><p style="margin:0 0 18px;font-weight:700">هل تريد حذف سجل الجرعات بالكامل؟</p><div style="display:flex;gap:10px"><button type="button" data-confirm-cancel style="flex:1;padding:11px;border:0;border-radius:10px">إلغاء</button><button type="button" data-confirm-delete style="flex:1;padding:11px;border:0;border-radius:10px;background:#dc2626;color:white">حذف الكل</button></div></div>';
+        document.body.appendChild(overlay);
+        overlay.addEventListener('click', (event) => {
+          if (event.target.closest('[data-confirm-cancel]') || event.target === overlay) {
+            overlay.remove();
+          } else if (event.target.closest('[data-confirm-delete]')) {
+            state.logs = [];
+            saveState();
+            overlay.remove();
+            render();
+          }
+        });
       }"""
 if old_actions not in source:
     raise SystemExit("Delegated click handler block not found")
